@@ -913,3 +913,33 @@ test('rotation counts what is already in the file when a logger starts', async (
   t.is(sizeOf(over.file), 0, 'and a fresh live file started')
   t.alike(bodies(`${over.file}.1`).at(-1), body, 'the new line is the last thing in app.log.1')
 })
+
+test('a file already over its share is rotated when a logger starts, and shares are rounded up', async (t) => {
+  // maxTotalSize 15 gives each file ceil(15 / 10) = 2 bytes
+  // a missing file reads as null, so a failed check doesn't crash the whole run
+  const contents = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null)
+
+  const start = async (existing) => {
+    const dir = await t.tmp()
+    const file = path.join(dir, 'app.log')
+    fs.writeFileSync(file, existing)
+    new Hyperlogger({ file, maxTotalSize: 15 }).close()
+    return { dir, file }
+  }
+
+  const atShare = await start('{}')
+  t.alike(
+    fs.readdirSync(atShare.dir),
+    ['app.log'],
+    'a 2-byte file is within its 2-byte share: no rotation'
+  )
+
+  const overShare = await start('{}\n')
+  t.alike(
+    fs.readdirSync(overShare.dir).toSorted(),
+    ['app.log', 'app.log.1'],
+    'a 3-byte file is over it: rotated straight away'
+  )
+  t.is(contents(`${overShare.file}.1`), '{}\n', 'the old content moved to app.log.1')
+  t.is(contents(overShare.file), '', 'and a fresh live file started')
+})
