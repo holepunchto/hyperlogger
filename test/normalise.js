@@ -528,3 +528,26 @@ test('normalise - a huge key can only overshoot the budget by one capped key', (
   t.alike(result, { ['k'.repeat(1000) + '... 5241880 more characters']: 1, '...': '1 more keys' })
   t.ok(JSON.stringify(result).length < 500 + 1100, 'over by at most about one capped key')
 })
+
+test('normalise - the cut-off marker never overwrites a real "..." key', (t) => {
+  const { createOptions } = normaliseAttribute
+  const opts = createOptions({ maxBytes: 20 })
+
+  t.alike(
+    normaliseAttribute({ '...': 'real', a: 1, b: 2, c: 3 }, opts),
+    { '...': 'real', a: 1, '....': '2 more keys' },
+    'the marker takes an extra dot'
+  )
+
+  t.alike(
+    normaliseAttribute({ '...': 'r1', '....': 'r2', a: 1, b: 2 }, opts),
+    { '...': 'r1', '....': 'r2', '.....': '2 more keys' },
+    'and another, while that is taken too'
+  )
+
+  t.alike(
+    normaliseAttribute({ a: 'x'.repeat(30), b: 1, '...': 'never reached' }, opts),
+    { a: 'x'.repeat(30), '...': '2 more keys' },
+    'a "..." key that was cut off along with the rest leaves the marker as it is'
+  )
+})
