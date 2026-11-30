@@ -67,7 +67,7 @@ class Hyperlogger {
       try {
         this._file.close()
       } catch {
-      // nothing caller can try here
+        // nothing caller can try here
       } finally {
         this._file = null
       }
