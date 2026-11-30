@@ -60,13 +60,17 @@ class Hyperlogger {
 
   close() {
     if (this._closed) return
-
     this._closed = true
-
     this._timers.clear()
+
     if (this._file) {
-      this._file.close()
-      this._file = null
+      try {
+        this._file.close()
+      } catch {
+      // nothing caller can try here
+      } finally {
+        this._file = null
+      }
     }
   }
 
