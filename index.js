@@ -156,7 +156,12 @@ class Hyperlogger {
     // just for dev purposes
     if (this._dev) {
       const print = console[method] || console.log
-      print(...args)
+
+      try {
+        print(...args)
+      } catch {
+        print(body)
+      }
     }
 
     this._system[method](body)
