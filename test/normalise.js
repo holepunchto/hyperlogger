@@ -29,13 +29,29 @@ const cases = [
   ['empty object', {}, {}],
   ['map', new Map([['key', 'value']]), "Map(1) { 'key' => 'value' }"],
   ['set', new Set([1]), 'Set(1) { 1 }'],
-  ['regexp', /test/, '[Unsupported object]'],
+  ['regexp', /test/, '[RegExp]'],
   ['typed array', new Uint8Array([1, 2]), 'Uint8Array<01 02>'],
   ['array buffer', new ArrayBuffer(4), 'ArrayBuffer<00 00 00 00>'],
-  ['boxed number', Object(42), '[Unsupported object]'],
-  ['boxed string', Object('hello'), '[Unsupported object]'],
-  ['boxed boolean', Object(false), '[Unsupported object]'],
-  ['class instance', new (class Example {})(), '[Unsupported object]']
+  ['boxed number', Object(42), '[Number]'],
+  ['boxed string', Object('hello'), { 0: 'h', 1: 'e', 2: 'l', 3: 'l', 4: 'o' }],
+  ['boxed boolean', Object(false), '[Boolean]'],
+  ['class instance without keys', new (class Example {})(), '[Example]'],
+  ['anonymous class instance', new (class {})(), '[Object]'],
+  [
+    'class instance with keys',
+    new (class Point {
+      x = 1
+      y = 2
+    })(),
+    { x: 1, y: 2 }
+  ],
+  ['url', new URL('https://example.com/a?b=1#c'), 'https://example.com/a?b=1#c'],
+  [
+    'long url',
+    new URL('https://example.com/' + 'a'.repeat(20_000)),
+    'https://example.com/' + 'a'.repeat(9_980) + '... 10020 more characters'
+  ],
+  ['promise', Promise.resolve(), '[Promise]']
 ]
 
 for (const [name, input, expected] of cases) {
@@ -200,6 +216,43 @@ test('normalise - custom toJSON is not invoked', (t) => {
   t.alike(result, { count: '42', toJSON: '[Function]' })
   t.is(JSON.stringify(result), '{"count":"42","toJSON":"[Function]"}')
   t.is(calls, 0)
+})
+
+test('normalise - class instances are copied by their own keys, under the same limits', (t) => {
+  let getterCalls = 0
+  class Peer {
+    constructor() {
+      this.id = 'abc'
+      this.big = 'x'.repeat(20_000)
+      this.self = this
+      this.deep = { a: { b: 1 } }
+    }
+
+    get status() {
+      getterCalls++
+      return 'online'
+    }
+  }
+
+  const result = normaliseAttribute(new Peer(), normaliseAttribute.createOptions({ maxDepth: 2 }))
+
+  // no status: getters on the prototype aren't own keys
+  t.alike(result, {
+    id: 'abc',
+    big: 'x'.repeat(10_000) + '... 10000 more characters',
+    self: '[Circular]',
+    deep: { a: '[MaxDepth]' }
+  })
+  t.is(getterCalls, 0, 'prototype getters are not called')
+})
+
+test('normalise - a class instance whose constructor cannot be read becomes [Unserializable]', (t) => {
+  const input = Object.create({
+    get constructor() {
+      throw new Error('nope')
+    }
+  })
+  t.alike(normaliseAttribute({ input, other: 1 }), { input: '[Unserializable]', other: 1 })
 })
 
 test('normalise - symbol and non-enumerable keys are ignored', (t) => {
