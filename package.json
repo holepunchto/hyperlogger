@@ -1,6 +1,6 @@
 {
   "name": "hyperlogger",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Small, hardened logger for holepunch modules",
   "main": "index.js",
   "files": [
