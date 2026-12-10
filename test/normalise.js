@@ -163,6 +163,47 @@ test('normalise - a throwing array getter keeps good elements', (t) => {
   t.alike(normaliseAttribute(input), ['[Unserializable]', 2])
 })
 
+test('normalise - an error cause is normalised too, including an error cause', (t) => {
+  const root = new Error('disk full')
+  root.stack = 'Error: disk full\n    at write'
+  root.code = 'ENOSPC'
+
+  const error = new Error('save failed', { cause: root })
+  error.stack = 'Error: save failed\n    at save'
+
+  t.alike(normaliseAttribute(error), {
+    name: 'Error',
+    message: 'save failed',
+    stack: error.stack,
+    cause: { name: 'Error', message: 'disk full', stack: root.stack, code: 'ENOSPC' }
+  })
+
+  const other = new Error('bad request', { cause: { status: 400, at: new Date(0) } })
+  t.alike(normaliseAttribute(other).cause, { status: 400, at: '1970-01-01T00:00:00.000Z' })
+})
+
+test('normalise - a cause chain that loops is [Circular], and a long chain stops at maxDepth', (t) => {
+  const a = new Error('a')
+  const b = new Error('b', { cause: a })
+  a.cause = b
+
+  const looped = normaliseAttribute(a)
+  t.is(looped.cause?.message, 'b')
+  t.is(looped.cause?.cause, '[Circular]')
+
+  let chain = new Error('0')
+  for (let i = 1; i < 10; i++) chain = new Error(String(i), { cause: chain })
+
+  let level = normaliseAttribute(chain, normaliseAttribute.createOptions({ maxDepth: 3 }))
+  const messages = []
+  while (typeof level === 'object' && level !== null) {
+    messages.push(level.message)
+    level = level.cause
+  }
+  t.alike(messages, ['9', '8', '7'])
+  t.is(level, '[MaxDepth]')
+})
+
 test('normalise - throwing error getters', (t) => {
   const input = new Error('still readable')
   Object.defineProperty(input, 'stack', {
