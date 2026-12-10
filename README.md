@@ -85,7 +85,7 @@ Each call appends one record to `file`:
 Attributes are copied to JSON-safe values. The object passed in is not changed.
 
 - Dates become ISO strings and URLs their `href`. Bigints, symbols, non-finite numbers, `undefined` and functions become strings such as `'42'`, `'Symbol(id)'`, `'NaN'`, `'[Undefined]'` and `'[Function]'`.
-- Errors become `{ name, message, stack }`, plus `code` if they have one.
+- Errors become `{ name, message, stack }`, plus `code` and `cause` if they have them.
 - Plain objects, arrays and class instances are copied by their own enumerable keys. A class instance with no such keys becomes its class name, such as `'[Promise]'`.
 - Maps, Sets and binary values become previews of up to 32 entries or bytes.
 - Circular references, values deeper than `maxDepth` and throwing getters become `'[Circular]'`, `'[MaxDepth]'` and `'[Unserializable]'`.
