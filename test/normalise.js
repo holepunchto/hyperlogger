@@ -1,4 +1,5 @@
 const test = require('brittle')
+const b4a = require('b4a')
 const normaliseAttribute = require('../lib/normalise')
 
 const cases = [
@@ -437,11 +438,30 @@ test('normalise - values under the budget are not chopped', (t) => {
   t.alike(result, input)
 })
 
+test('normalise - the budget counts non-Latin text in UTF-8 bytes, as it is written', (t) => {
+  // each value is 100 characters but 300 bytes in UTF-8
+  const input = Object.fromEntries(
+    Array.from({ length: 50 }, (_, i) => ['k' + i, '你'.repeat(100)])
+  )
+  const result = normaliseAttribute(input, normaliseAttribute.createOptions({ maxBytes: 1000 }))
+
+  t.alike(Object.keys(result), ['k0', 'k1', 'k2', 'k3', '...'])
+  t.is(result['...'], '46 more keys')
+})
+
+test('normalise - the budget counts non-Latin keys in UTF-8 bytes too', (t) => {
+  const input = Object.fromEntries(Array.from({ length: 50 }, (_, i) => ['键'.repeat(100) + i, 1]))
+  const result = normaliseAttribute(input, normaliseAttribute.createOptions({ maxBytes: 1000 }))
+
+  t.is(Object.keys(result).length, 4 + 1, 'kept keys plus the marker')
+  t.is(result['...'], '46 more keys')
+})
+
 test('normalise - a 256 KB budget keeps a huge object close to 256 KB', (t) => {
   const input = Object.fromEntries(Array.from({ length: 50_000 }, (_, i) => ['key' + i, 'val' + i]))
   const result = normaliseAttribute(input, normaliseAttribute.createOptions({ maxBytes: 262_144 }))
   const keys = Object.keys(result)
-  const bytes = JSON.stringify(result).length
+  const bytes = b4a.byteLength(JSON.stringify(result))
 
   t.is(keys.length, 12_926 + 1, 'kept fields plus the marker')
   t.is(result['...'], '37074 more keys')

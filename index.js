@@ -8,8 +8,6 @@ const format = require('#format')
 const normaliseAttributes = require('./lib/normalise')
 const { createOptions } = normaliseAttributes
 
-const LEVELS = { DEBUG: 5, INFO: 9, WARN: 13, ERROR: 17 }
-
 class Hyperlogger {
   constructor(opts = {}) {
     const {
@@ -39,7 +37,7 @@ class Hyperlogger {
     if (file) this._file = new FileLog(file, { maxSize: maxFileSize })
   }
 
-  static LEVELS = LEVELS
+  static LEVELS = { DEBUG: 5, INFO: 9, WARN: 13, ERROR: 17 }
 
   // a stream of every record, oldest first, read one line at a time
   static readLogs(filePath) {
@@ -126,7 +124,7 @@ class Hyperlogger {
 
   _write(level, args) {
     if (this._muted || this._closed) return
-    if (LEVELS[level] < this._level) return
+    if (Hyperlogger.LEVELS[level] < this._level) return
 
     // if log attributes have been provided extract them
     let attributes
@@ -175,7 +173,7 @@ class Hyperlogger {
     return {
       timeUnixNano,
       observedTimeUnixNano: timeUnixNano,
-      severityNumber: LEVELS[level],
+      severityNumber: Hyperlogger.LEVELS[level],
       severityText: level,
       body,
       attributes
@@ -199,9 +197,9 @@ function checkMaxTotalSize(maxTotalSize) {
 }
 
 function checkLevel(level) {
-  if (!Object.hasOwn(LEVELS, level)) throw new RangeError(`Invalid log level: ${level}`)
+  if (!Object.hasOwn(Hyperlogger.LEVELS, level)) throw new RangeError(`Invalid log level: ${level}`)
 
-  return LEVELS[level]
+  return Hyperlogger.LEVELS[level]
 }
 
 function isPlainObject(value) {
