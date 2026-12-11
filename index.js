@@ -128,9 +128,12 @@ class Hyperlogger {
     return new ChildLogger(this, attributes)
   }
 
+  _enabled(level) {
+    return !this._muted && !this._closed && Hyperlogger.LEVELS[level] >= this._level
+  }
+
   _write(level, args) {
-    if (this._muted || this._closed) return
-    if (Hyperlogger.LEVELS[level] < this._level) return
+    if (!this._enabled(level)) return
 
     // if log attributes have been provided extract them
     let attributes
