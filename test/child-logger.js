@@ -1,7 +1,7 @@
 const test = require('brittle')
 const fs = require('fs')
 const path = require('path')
-const { createLogger, entries } = require('./helper')
+const { createLogger, captureConsole, entries } = require('./helper')
 
 test('child-logger - every level carries the child attributes', async (t) => {
   const { file, logger } = await createLogger(t, { level: 'DEBUG' })
@@ -297,6 +297,57 @@ test('child-logger - the call attributes object is not mutated', async (t) => {
   child.info('m', attributes)
 
   t.alike(attributes, { n: 1 })
+})
+
+test('child-logger - a dropped record never reads the call attributes', async (t) => {
+  const { file, logger } = await createLogger(t, { level: 'WARN' })
+  const child = logger.child({ plugin: 'rooms' })
+  let reads = 0
+  const attributes = () => ({
+    get n() {
+      return ++reads
+    }
+  })
+
+  child.debug('below the level', attributes())
+  child.info('below the level', attributes())
+  child.verboseDebug('verbose is off', attributes())
+  child.verboseInfo('verbose is off', attributes())
+  logger.mute()
+  child.warn('muted', attributes())
+  logger.unmute()
+  logger.close()
+  child.error('closed', attributes())
+
+  t.is(reads, 0)
+  t.alike(entries(file), [])
+})
+
+test('child-logger - the call attributes come first, so the budget cuts the child ones', async (t) => {
+  const { file, logger } = await createLogger(t, { maxBytes: 200 })
+  const child = logger.child({ a: 'x'.repeat(300), b: 'y'.repeat(300) })
+
+  child.info('m', { important: 'call detail' })
+
+  const { attributes } = entries(file)[0]
+  t.alike(Object.keys(attributes), ['important', 'a', '...'])
+  t.is(attributes.important, 'call detail')
+  t.is(attributes['...'], '1 more keys')
+})
+
+test('child-logger - dev mode prints the child attributes to the console', async (t) => {
+  const { logger } = await createLogger(t, { dev: true })
+  const child = logger.child({ plugin: 'rooms' })
+
+  const printed = captureConsole(() => {
+    child.info('m', { n: 1 })
+    child.warn('only body')
+  })
+
+  t.alike(printed, [
+    ['info', 'm', { n: 1, plugin: 'rooms' }],
+    ['warn', 'only body', { plugin: 'rooms' }]
+  ])
 })
 
 test('child-logger - a muted root drops child records until unmuted', async (t) => {
