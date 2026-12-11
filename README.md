@@ -98,6 +98,22 @@ Attributes are copied to JSON-safe values. The object passed in is not changed.
 
 Like `debug` and `info`, but only when `verbose` is set.
 
+#### `const child = logger.child(attributes)`
+
+Make a logger that adds `attributes` to every record it writes. Its records go through `logger`, so they share its file, `level`, `verbose` and mute setting, and stop when it closes.
+
+```js
+const rooms = logger.child({ plugin: 'rooms' })
+const room = rooms.child({ roomId: 'abc' })
+
+room.info('Opened', { ms: 140 }) // attributes: { ms: 140, plugin: 'rooms', roomId: 'abc' }
+room.info('Moved', { roomId: 'xyz' }) // attributes: { roomId: 'xyz', plugin: 'rooms' }
+```
+
+A child has `debug`, `info`, `warn`, `error`, `verboseDebug`, `verboseInfo` and `child`. Closing, muting and timers stay with `logger`.
+
+`attributes` must be a plain object, otherwise a `TypeError` is thrown. They are normalised like any other attributes. A call's own attributes win over the child's and come first in the record, so `maxBytes` cuts the child's first. A nested child's attributes win over its parent's.
+
 #### `logger.time(label)`
 
 Start a timer, replacing any timer with the same label.

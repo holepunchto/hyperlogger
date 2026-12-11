@@ -66,6 +66,14 @@ function bodies(file) {
   return readLines(file).map((record) => record.body)
 }
 
+function entries(file) {
+  return readLines(file).map(({ severityText, body, attributes }) => ({
+    severityText,
+    body,
+    attributes
+  }))
+}
+
 function readLines(file) {
   if (!fs.existsSync(file)) return []
   return Hyperlogger.parseLogs(fs.readFileSync(file, 'utf8'))
@@ -154,6 +162,7 @@ module.exports = {
   severities,
   durationMs,
   bodies,
+  entries,
   readLines,
   stubfs,
   dateClock,
