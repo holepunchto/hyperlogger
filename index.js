@@ -3,8 +3,10 @@ const b4a = require('b4a')
 const { Readable } = require('streamx')
 const FileLog = require('./lib/file-logger')
 const SystemLog = require('#system-logger')
+const ChildLogger = require('./lib/child-logger')
 const hrtime = require('#hrtime')
 const format = require('#format')
+const { isPlainObject } = require('./lib/utils')
 const normaliseAttributes = require('./lib/normalise')
 const { createOptions } = normaliseAttributes
 
@@ -122,9 +124,16 @@ class Hyperlogger {
     this._timers.delete(label)
   }
 
+  child(attributes) {
+    return new ChildLogger(this, attributes)
+  }
+
+  _enabled(level) {
+    return !this._muted && !this._closed && Hyperlogger.LEVELS[level] >= this._level
+  }
+
   _write(level, args) {
-    if (this._muted || this._closed) return
-    if (Hyperlogger.LEVELS[level] < this._level) return
+    if (!this._enabled(level)) return
 
     // if log attributes have been provided extract them
     let attributes
@@ -200,12 +209,6 @@ function checkLevel(level) {
   if (!Object.hasOwn(Hyperlogger.LEVELS, level)) throw new RangeError(`Invalid log level: ${level}`)
 
   return Hyperlogger.LEVELS[level]
-}
-
-function isPlainObject(value) {
-  if (value === null || typeof value !== 'object') return false
-  const proto = Object.getPrototypeOf(value)
-  return proto === Object.prototype || proto === null
 }
 
 const CHUNK_SIZE = 65_536
